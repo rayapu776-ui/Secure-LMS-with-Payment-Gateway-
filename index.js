@@ -11,7 +11,7 @@ import cors from "cors"
 dotenv.config();
 
 const app = express()
-const PORT = process.env.PORT
+const PORT = process.env.PORT || 8000
 
 
 // Global rate limiting 
@@ -23,7 +23,16 @@ const limiter = rateLimit({
 
 //Security middleware
 app.use(helmet())
-app.use(ExpressMongoSanitize())
+const sanitizeMongoInput = ExpressMongoSanitize()
+app.use((req, res, next) => {
+    // Express 5 exposes req.query as a getter; the sanitizer expects it to be writable.
+    Object.defineProperty(req, "query", {
+        value: req.query,
+        writable: true,
+        configurable: true
+    })
+    sanitizeMongoInput(req, res, next)
+})
 app.use(hpp())
 app.use("/api" , limiter)
 
@@ -38,17 +47,6 @@ if(process.env.NODE_ENV === 'development'){
 app.use(express.json({limit : '10kb'}))
 app.use(express.urlencoded({extended : true , limit : "10kb"}))
 app.use(cookieParser())
-
-
-//Global Error Handler
-app.use((err , req , res , next)=> {
-    console.error(err.stack)
-    res.status(err.status || 500).json({
-        status : 'error',
-        message : err.message || 'Internal server error',
-        ...(process.env.NODE_ENV === 'development' && {stack : err.stack })
-    })
-})
 
 
 //Cors configuration
@@ -80,6 +78,16 @@ app.use((req , res)=> {
     res.status(404).json({
         status : "error",
         messages : "Route not found"
+    })
+})
+
+// Global error handler must follow middleware and routes.
+app.use((err , req , res , next)=> {
+    console.error(err.stack)
+    res.status(err.status || 500).json({
+        status : 'error',
+        message : err.message || 'Internal server error',
+        ...(process.env.NODE_ENV === 'development' && {stack : err.stack })
     })
 })
 

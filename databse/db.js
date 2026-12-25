@@ -38,9 +38,7 @@ class DatabseConnection{
                 throw new Error("MONGO db URl is not defined in env variables");
             }
     
-            const conectionOptions = {
-                useNewUrlParser : true,
-                useUnifiedTopology : true,
+            const connectionOptions = {
                 maxPoolSize : 10,
                 serverSelectionTimeoutMS : 5000,
                 socketTimeoutMS : 45000 ,
@@ -63,9 +61,7 @@ class DatabseConnection{
             this.retryCount++ ;
             console.log(`Retrying connection.... Attemp ${this.retryCount} of ${MAX_RETRIES}`) 
 
-            await new Promise(resolve => setTimeout(()=> {
-                resolve
-            }, RETRY_INTERVAL))
+            await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL))
             return this.connect()
         }else{
             console.error(`Failed to connect t MONGODb after ${MAX_RETRIES} attempts`)

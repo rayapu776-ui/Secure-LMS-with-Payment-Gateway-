@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { kMaxLength } from "buffer";
 
 
 
@@ -10,7 +9,7 @@ const userSchema = new mongoose.Schema({
         type : String,
         required : [true , ' Name is required'],
         trim : true,
-        kMaxLength : [50 , ' Name cannot exceed 50 Charecters']
+        maxLength : [50 , ' Name cannot exceed 50 Charecters']
     },
     email : {
         type : String,
@@ -18,7 +17,7 @@ const userSchema = new mongoose.Schema({
         trim : true,
         unique : true ,
         lowercase : true,
-        match : [/^/, 'Please provide a valid Email']
+        match : [/^\S+@\S+\.\S+$/, 'Please provide a valid Email']
     }, 
     password : {
         type : String,
@@ -30,10 +29,10 @@ const userSchema = new mongoose.Schema({
     role : {
         type : String ,
         enum : {
-            values : ['student' , 'instructor ', 'admin'],
-            messages : 'Please select a valid role',
+            values : ['student' , 'instructor', 'admin'],
+            message : 'Please select a valid role',
         },
-        defualt : 'student'
+        default : 'student'
     },
     avatar : {
         type : String ,
@@ -43,13 +42,13 @@ const userSchema = new mongoose.Schema({
         type : String,
         maxLength : [200 , 'Boi connot exceed 200 charecters']
     },
-    enrolledCoursea : [{
+    enrolledCourses : [{
         course : {
             type : mongoose.Schema.Types.ObjectId,
             ref : 'Course'
         },
         enrolledAt : {
-            type : Data ,
+            type : Date ,
             default : Date.now
         }
     }],
@@ -65,14 +64,8 @@ const userSchema = new mongoose.Schema({
     }
 }, {
     timestamps : true ,
-    toJSON : {virtual : true},
-    _toObject: { virtual: true },
-    get toObject() {
-        return this._toObject;
-    },
-    set toObject(value) {
-        this._toObject = value;
-    },
+    toJSON : {virtuals : true},
+    toObject : {virtuals : true}
 })
 
 
@@ -102,12 +95,12 @@ userSchema.methods.getRestPAsswordToken = function(){
 
 userSchema.methods.updateLastActive = function(){
     this.lastActive = Date.now()
-    return this.lastActive({validateBeforeSave : false})
+    return this.save({validateBeforeSave : false})
 }
 
 // virtual field for total enrolled courses
 userSchema.virtual('totalEnrolledCourses').get(function(){
-   return this.enrolledCoursea.length
+   return this.enrolledCourses.length
 })
 
 export const User = mongoose.model('User' , userSchema)

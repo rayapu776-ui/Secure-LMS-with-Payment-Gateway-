@@ -22,7 +22,7 @@ const lectureSchema = new mongoose.Schema({
         default : 0 
     },
     publicId : {
-        type : Strign ,
+        type : String ,
         required : [true , 'Public Id is required for video management']
     },
     isPreview : {
@@ -36,14 +36,13 @@ const lectureSchema = new mongoose.Schema({
 },
 {
     timestamps : true ,
-    toJSON: { virtual : true}, 
-    toObject : { virtual : true}
+    toJSON: { virtuals : true},
+    toObject : { virtuals : true}
 }
 )
 lectureSchema.pre('save' , function(next){
     if(this.duration){
-        this.duration = Math.round(this.duration * 100 )
-        // optional thing
+        this.duration = Math.round(this.duration * 100) / 100
     }
     next();
 })

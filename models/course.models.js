@@ -61,7 +61,7 @@ const courseSchema = new mongoose.Schema({
         type : Boolean,
         default : false 
     },
-    totalDuratio : {
+    totalDuration : {
         type : Number,
         default : 0
     },
@@ -72,8 +72,8 @@ const courseSchema = new mongoose.Schema({
 },
 {
     timestamps : true ,
-    toJSON: { virtual : true}, 
-    toObject : { virtual : true}
+    toJSON: { virtuals : true},
+    toObject: { virtuals : true}
 }
 );
 
