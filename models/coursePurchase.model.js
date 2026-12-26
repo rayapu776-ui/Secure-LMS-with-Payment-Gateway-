@@ -22,7 +22,7 @@ const coursePurchaseSchema = new mongoose.Schema(
             type : String,
             required : [true , "Currency is required"],
             uppercase : true,
-            default : "TAKA"
+            default : "INR"
         },
         status : {
             type : String ,
@@ -34,7 +34,8 @@ const coursePurchaseSchema = new mongoose.Schema(
         },
         paymentMethods : {
             type : String ,
-            required : [true , "Payment methods is required"]
+            required : [true , "Payment method is required"],
+            default : "razorpay"
         },
         paymentId : {
             type : String,

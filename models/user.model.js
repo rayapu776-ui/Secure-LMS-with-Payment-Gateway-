@@ -38,9 +38,13 @@ const userSchema = new mongoose.Schema({
         type : String ,
         default : 'default-avatar.png'
     },
-    boi : {
+    avatarPublicId : {
         type : String,
-        maxLength : [200 , 'Boi connot exceed 200 charecters']
+        default: null
+    },
+    bio : {
+        type : String,
+        maxLength : [200 , 'Bio cannot exceed 200 characters']
     },
     enrolledCourses : [{
         course : {
@@ -70,12 +74,11 @@ const userSchema = new mongoose.Schema({
 
 
 //Hashing the password
-userSchema.pre('save' , async function (next) {
+userSchema.pre('save' , async function () {
     if(!this.isModified('password')){
-        return next();
+        return;
     }
     this.password =  await bcrypt.hash(this.password , 12)
-    next();
 })
 
 // Compare password 
@@ -100,7 +103,7 @@ userSchema.methods.updateLastActive = function(){
 
 // virtual field for total enrolled courses
 userSchema.virtual('totalEnrolledCourses').get(function(){
-   return this.enrolledCourses.length
+   return this.enrolledCourses?.length || 0
 })
 
 export const User = mongoose.model('User' , userSchema)

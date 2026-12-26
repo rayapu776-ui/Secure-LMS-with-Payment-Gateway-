@@ -10,34 +10,48 @@ class DatabseConnection{
     constructor(){
         this.retryCount = 0
         this.isConnected = false
+        this.isConnecting = false
+        this.isShuttingDown = false
 
         // configure mongoose settings
         mongoose.set('strictQuery', true)
 
         mongoose.connection.on('connected', () =>{
-            console.log("MONGODB CONNECTED sucessfully")
+            console.log("MONGODB CONNECTED successfully")
             this.isConnected = true
         })
 
-        mongoose.connection.on('error', () =>{
-            console.log("MONGODB CONNECTON error")
+        mongoose.connection.on('error', (error) =>{
+            console.error("MONGODB CONNECTION error:", error.message)
             this.isConnected = false
         })
 
         mongoose.connection.on('disconnected', () =>{
+            const wasConnected = this.isConnected
+            this.isConnected = false
             console.log("MONGODB DISCONNECTED")
-            this.handleDisconnection()
+            if(wasConnected && !this.isShuttingDown){
+                this.handleDisconnection()
+            }
         })
 
-        process.on('SIGTERM', this.handleAppTermination.bind(this))
+        const handleTermination = this.handleAppTermination.bind(this)
+        process.on('SIGTERM', handleTermination)
+        process.on('SIGINT', handleTermination)
     }
 
     async connect() {
+        if(this.isShuttingDown || this.isConnecting){
+            return false
+        }
+
+        if(!process.env.MONGO_URL){
+            console.error("MONGO_URL is not defined in environment variables. Server will run without a database connection.")
+            return false
+        }
+
+        this.isConnecting = true
         try {
-            if(!process.env.MONGO_URL){
-                throw new Error("MONGO db URl is not defined in env variables");
-            }
-    
             const connectionOptions = {
                 maxPoolSize : 10,
                 serverSelectionTimeoutMS : 5000,
@@ -49,40 +63,52 @@ class DatabseConnection{
             }
     
             await mongoose.connect(process.env.MONGO_URL , connectionOptions);
-            this.retryCount = 0 // reset retry count on sucess
+            this.retryCount = 0 // reset retry count on success
+            this.isConnecting = false
+            return true
         } catch (error) {
-            console.error(error.message)
-            await this.handleConnectionError()
+            this.isConnecting = false
+            console.error("MongoDB connection failed:", error.message)
+            return await this.handleConnectionError()
         }
     }
 
     async handleConnectionError(){
-        if(this.retryCount< MAX_RETRIES){
+        if(this.isShuttingDown){
+            return false
+        }
+
+        if(this.retryCount < MAX_RETRIES){
             this.retryCount++ ;
-            console.log(`Retrying connection.... Attemp ${this.retryCount} of ${MAX_RETRIES}`) 
+            console.log(`Retrying connection... Attempt ${this.retryCount} of ${MAX_RETRIES}`) 
 
             await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL))
+            if(this.isShuttingDown){
+                return false
+            }
             return this.connect()
         }else{
-            console.error(`Failed to connect t MONGODb after ${MAX_RETRIES} attempts`)
-            process.exit(1)
+            console.error(`Failed to connect to MongoDB after ${MAX_RETRIES} attempts. Server will keep running in degraded mode. Please check MONGO_URL in .env.`)
+            this.retryCount = 0
+            return false
         }
     }
 
     async handleDisconnection(){
-        if(this.isConnected){
-            console.log("Attempting to reconnected to mongodb...")
-            this.connect()
+        if(!this.isShuttingDown && !this.isConnecting){
+            console.log("Attempting to reconnect to MongoDB...")
+            await this.connect()
         }
     }
 
     async handleAppTermination (){
+        this.isShuttingDown = true
         try {
             await mongoose.connection.close()
-            console.log("MongoDb connection closed through app termination")
-            process.exit(1)
+            console.log("MongoDB connection closed through app termination")
+            process.exit(0)
         } catch (error) {
-            console.error('Error during diconnection' , error)
+            console.error('Error during disconnection:', error)
             process.exit(1)
         }
     }
@@ -92,7 +118,7 @@ class DatabseConnection{
             isConnected : this.isConnected,
             readyState : mongoose.connection.readyState,
             host : mongoose.connection.host,
-            neam : mongoose.connection.name
+            name : mongoose.connection.name
         }
     }
 }
@@ -103,4 +129,4 @@ class DatabseConnection{
 const dbConnection = new DatabseConnection()
 
 export default dbConnection.connect.bind(dbConnection)
-export const getDBstatus = dbConnection.getConnectionStatus.bind(dbConnection)
+export const getDBStatus = dbConnection.getConnectionStatus.bind(dbConnection)

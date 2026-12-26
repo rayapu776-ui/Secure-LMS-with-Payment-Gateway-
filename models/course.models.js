@@ -81,12 +81,10 @@ courseSchema.virtual('averageRating').get(function(){
     return 0 ; // PlaceHolder assignment 
 })
 
-courseSchema.pre('save', function(next){
+courseSchema.pre('save', function(){
     if(this.lectures){
         this.totalLectures = this.lectures.length
     }
-
-    next();
 })
 
 

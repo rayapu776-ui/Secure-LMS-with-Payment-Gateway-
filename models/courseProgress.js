@@ -55,14 +55,14 @@ const courseProgressSchema = new mongoose.Schema({
 );
 
 // Calculate  Course completion
-courseProgressSchema.pre('save' , function(next){
-    const totalLectures = this.lectureProgress.length
-    const completedLectures = this.lectureProgress.filter(lp => lp.isCompleted).length
+courseProgressSchema.pre('save' , function(){
+    const lectureProgress = this.lectureProgress || []
+    const totalLectures = lectureProgress.length
+    const completedLectures = lectureProgress.filter(lp => lp.isCompleted).length
     this.completionPercentage = totalLectures
         ? Math.round((completedLectures / totalLectures) * 100)
         : 0
     this.isCompleted = totalLectures > 0 && this.completionPercentage === 100
-    next();
 })
 
 

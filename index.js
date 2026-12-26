@@ -1,14 +1,17 @@
+import 'dotenv/config';
 import express from 'express'
 import morgan from 'morgan';
-import dotenv from "dotenv";
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import ExpressMongoSanitize from 'express-mongo-sanitize';
 import hpp from 'hpp';
 import cookieParser from 'cookie-parser';
 import cors from "cors"
+import connectToDatabase from './databse/db.js'
+import healthRoute from './routes/health.routes.js'
+import userRoute from "./routes/user.route.js"
+import paymentRoute from "./routes/payment.route.js"
 
-dotenv.config();
 
 const app = express()
 const PORT = process.env.PORT || 8000
@@ -17,37 +20,12 @@ const PORT = process.env.PORT || 8000
 // Global rate limiting 
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-	limit: 100, // Limit each IP to 100 requests per `window` (here, per 15 minutes).
-    message : "To many request from this IP , please ty later"
+    limit: 100, // Limit each IP to 100 requests per `window` (here, per 15 minutes).
+    message : "Too many requests from this IP, please try later"
 })
 
-//Security middleware
+//Security & core middleware
 app.use(helmet())
-const sanitizeMongoInput = ExpressMongoSanitize()
-app.use((req, res, next) => {
-    // Express 5 exposes req.query as a getter; the sanitizer expects it to be writable.
-    Object.defineProperty(req, "query", {
-        value: req.query,
-        writable: true,
-        configurable: true
-    })
-    sanitizeMongoInput(req, res, next)
-})
-app.use(hpp())
-app.use("/api" , limiter)
-
-
-//Logging middleware
-if(process.env.NODE_ENV === 'development'){
-    app.use(morgan("dev"))
-}
-
-
-//Body Perser Middleware
-app.use(express.json({limit : '10kb'}))
-app.use(express.urlencoded({extended : true , limit : "10kb"}))
-app.use(cookieParser())
-
 
 //Cors configuration
 app.use(cors({
@@ -65,9 +43,35 @@ app.use(cors({
        ]
 }))
 
+//Logging middleware
+if(process.env.NODE_ENV === 'development'){
+    app.use(morgan("dev"))
+}
 
-//API Handler
+app.use("/api" , limiter)
 
+//Body Parser Middleware (must run before sanitization so req.body is sanitized)
+app.use(express.json({limit : '10kb'}))
+app.use(express.urlencoded({extended : true , limit : "10kb"}))
+app.use(cookieParser())
+
+const sanitizeMongoInput = ExpressMongoSanitize()
+app.use((req, res, next) => {
+    // Express 5 exposes req.query as a getter; the sanitizer expects it to be writable.
+    Object.defineProperty(req, "query", {
+        value: req.query,
+        writable: true,
+        configurable: true
+    })
+    sanitizeMongoInput(req, res, next)
+})
+app.use(hpp())
+
+
+//API Routes localhost: 4000/api/v1/user/login
+app.use("/health" , healthRoute)
+app.use("/api/v1/user", userRoute)
+app.use("/api/v1/payment", paymentRoute)
 
 
 
@@ -77,20 +81,31 @@ app.use(cors({
 app.use((req , res)=> {
     res.status(404).json({
         status : "error",
-        messages : "Route not found"
+        message : "Route not found"
     })
 })
 
 // Global error handler must follow middleware and routes.
 app.use((err , req , res , next)=> {
     console.error(err.stack)
-    res.status(err.status || 500).json({
+    res.status(err.statusCode || err.status || 500).json({
         status : 'error',
         message : err.message || 'Internal server error',
+        ...(err.details && {details : err.details}),
         ...(process.env.NODE_ENV === 'development' && {stack : err.stack })
     })
 })
 
-app.listen(PORT , () => {
-    console.log(`Server is running at ${PORT} in ${process.env.NODE_ENV}`)
+const server = app.listen(PORT , () => {
+    console.log(`Server is running at ${PORT} in ${process.env.NODE_ENV || 'development'}`)
 })
+
+server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+        console.error(`Port ${PORT} is already in use. Stop the other process or change PORT in .env.`)
+    } else {
+        console.error('Server error:', err.message)
+    }
+})
+
+connectToDatabase()
